@@ -7,7 +7,7 @@ require (
 	github.com/emersion/go-smtp v0.26.0
 	github.com/jhillyerd/enmime/v2 v2.5.0
 	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.63.0
 	golang.org/x/term v0.48.0
 	golang.org/x/text v0.44.0
 	modernc.org/sqlite v1.62.0
