@@ -145,7 +145,7 @@ func createFirstInbox(storage *store.Store, cfg Config) error {
 	if err != nil || !created {
 		return err
 	}
-	cfg.Log.Info("created the first Inbox", "name", inbox.Name, "smtp_username", inbox.Username, "smtp_password", inbox.Password)
+	cfg.Log.Info("created the first Inbox", "name", inbox.Name, "smtp_username", inbox.Username)
 	return nil
 }
 

@@ -61,6 +61,10 @@ type instance struct {
 	logs      *logs
 	server    *app.Server
 	configure func(*app.Config)
+	operator  struct {
+		sync.Mutex
+		signedIn *browser
+	}
 }
 
 func start(t *testing.T) *instance {
@@ -121,6 +125,39 @@ func (i *instance) LoggedCredentials() []credentials {
 		}
 	}
 	return logged
+}
+
+func (i *instance) FirstInboxCredentials() credentials {
+	i.t.Helper()
+	logged := i.LoggedCredentials()
+	if len(logged) == 0 {
+		i.t.Fatal("no first Inbox was logged")
+	}
+	operator := i.signedInOperator()
+	for _, inbox := range operator.Inboxes() {
+		var shown createdInbox
+		operator.Get("/api/inboxes/"+inbox.ID+"/credentials").JSON(i.t, &shown)
+		if shown.SMTPUsername == logged[0].Username {
+			return shown.Credentials()
+		}
+	}
+	i.t.Fatalf("no Inbox has the logged username %q", logged[0].Username)
+	return credentials{}
+}
+
+func (i *instance) signedInOperator() *browser {
+	i.t.Helper()
+	i.operator.Lock()
+	defer i.operator.Unlock()
+	if i.operator.signedIn == nil {
+		i.AddMember("operator@example.com", password)
+		b := i.Browser()
+		if signedIn := b.SignIn("operator@example.com", password); signedIn.Status != http.StatusNoContent {
+			i.t.Fatalf("operator sign in = %d %s, want 204", signedIn.Status, signedIn.Body)
+		}
+		i.operator.signedIn = b
+	}
+	return i.operator.signedIn
 }
 
 func plain(c credentials) smtp.Auth {
@@ -208,7 +245,7 @@ type messageList struct {
 
 func (i *instance) Capture(data string) {
 	i.t.Helper()
-	if err := i.Submit(plain(i.LoggedCredentials()[0]), "app@staging.example", []string{"a@example.com"}, data); err != nil {
+	if err := i.Submit(plain(i.FirstInboxCredentials()), "app@staging.example", []string{"a@example.com"}, data); err != nil {
 		i.t.Fatalf("submit: %v", err)
 	}
 }

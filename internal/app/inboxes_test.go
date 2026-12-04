@@ -14,7 +14,7 @@ import (
 func TestMemberCreatesAnInboxWhoseCredentialsHoldMessagesThere(t *testing.T) {
 	i := start(t)
 	member := i.SignedInMember()
-	first := i.LoggedCredentials()[0]
+	first := i.FirstInboxCredentials()
 
 	shop := member.CreateInbox("Shop staging")
 	blog := member.CreateInbox("Blog staging")

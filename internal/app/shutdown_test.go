@@ -12,7 +12,7 @@ import (
 
 func TestStoppingFinishesTheMessageBeingReceivedAndLeavesACopyableDataFile(t *testing.T) {
 	i := start(t)
-	sending, err := i.Connect(plain(i.LoggedCredentials()[0]))
+	sending, err := i.Connect(plain(i.FirstInboxCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestStoppingFinishesTheMessageBeingReceivedAndLeavesACopyableDataFile(t *te
 
 func TestAConnectionKeptOpenAfterItsMessageDoesNotHoldTheStop(t *testing.T) {
 	i := start(t)
-	pooled, err := i.Connect(plain(i.LoggedCredentials()[0]))
+	pooled, err := i.Connect(plain(i.FirstInboxCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}

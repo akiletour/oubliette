@@ -183,7 +183,7 @@ func TestMessageSubmittedAfterStartTLSIsHeld(t *testing.T) {
 	if err != nil {
 		t.Fatalf("STARTTLS: %v", err)
 	}
-	if err := client.Auth(plain(i.LoggedCredentials()[0])); err != nil {
+	if err := client.Auth(plain(i.FirstInboxCredentials())); err != nil {
 		t.Fatalf("authenticate after STARTTLS: %v", err)
 	}
 	if err := transmit(client, "app@example.com", []string{"dev@example.com"}, "Subject: Encrypted\r\n\r\nHello\r\n"); err != nil {
@@ -201,7 +201,7 @@ func TestMessageSubmittedAfterStartTLSIsHeld(t *testing.T) {
 
 func TestAuthenticationIsRefusedBeforeStartTLS(t *testing.T) {
 	i, _ := startEncrypted(t)
-	application := i.LoggedCredentials()[0]
+	application := i.FirstInboxCredentials()
 
 	for _, mechanism := range []smtp.Auth{plain(application), login(application)} {
 		client, err := i.Connect(nil)

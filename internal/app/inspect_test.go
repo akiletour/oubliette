@@ -26,7 +26,7 @@ const invoice = "From: Shop <shop@example.com>\r\nTo: Customer <customer@example
 func TestMemberInspectsTheHTMLSourceTheHeadersAndTheEnvelope(t *testing.T) {
 	i := start(t)
 	member := i.SignedInMember()
-	if err := i.Submit(plain(i.LoggedCredentials()[0]), "bounces@shop.example",
+	if err := i.Submit(plain(i.FirstInboxCredentials()), "bounces@shop.example",
 		[]string{"customer@example.com", "audit@agency.example"}, invoice); err != nil {
 		t.Fatalf("submit: %v", err)
 	}

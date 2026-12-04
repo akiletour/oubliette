@@ -56,13 +56,7 @@ Create yourself a Member. It asks for the password twice:
 docker exec -it oubliette oubliette member add you@example.com
 ```
 
-The first start creates an Inbox called Default and logs its Credentials once:
-
-```sh
-docker logs oubliette | grep smtp_username
-```
-
-Send it something, then open http://localhost:8080 and sign in:
+The first start creates an Inbox called Default. Open http://localhost:8080, sign in, and copy its Credentials from the Integration tab. Then send it something:
 
 ```sh
 printf 'Subject: Hello from staging\r\n\r\nIt works.\r\n' > hello.eml

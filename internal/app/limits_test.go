@@ -22,7 +22,7 @@ func sized(subject string, size int) string {
 
 func TestAMessageLargerThanTheSizeLimitIsRefused(t *testing.T) {
 	i := startWith(t, func(cfg *app.Config) { cfg.MaxMessageBytes = 1000 })
-	application := plain(i.LoggedCredentials()[0])
+	application := plain(i.FirstInboxCredentials())
 
 	err := i.Submit(application, "app@example.com", []string{"a@example.com"}, sized("One byte too many", 1001))
 
@@ -41,7 +41,7 @@ func TestAMessageLargerThanTheSizeLimitIsRefused(t *testing.T) {
 
 func TestTheSizeLimitIsAdvertisedAndADeclaredSizeAboveItIsRefused(t *testing.T) {
 	i := startWith(t, func(cfg *app.Config) { cfg.MaxMessageBytes = 1000 })
-	client, err := i.Connect(plain(i.LoggedCredentials()[0]))
+	client, err := i.Connect(plain(i.FirstInboxCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestAWatcherNeverSilentlyMissesAPurge(t *testing.T) {
 		cfg.AgeLimit = 7 * 24 * time.Hour
 		cfg.PurgeEvery = 10 * time.Millisecond
 	})
-	client, err := i.Connect(plain(i.LoggedCredentials()[0]))
+	client, err := i.Connect(plain(i.FirstInboxCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}

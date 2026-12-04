@@ -427,13 +427,13 @@ type inboxList struct {
 	Inboxes []listedInbox
 }
 
-func TestFirstStartCreatesOneInboxAndLogsItsCredentials(t *testing.T) {
+func TestFirstStartCreatesOneInboxAndLogsItsUsernameButNotItsPassword(t *testing.T) {
 	i := start(t)
 	member := i.SignedInMember()
 
 	logged := i.LoggedCredentials()
-	if len(logged) != 1 || logged[0].Username == "" || logged[0].Password == "" {
-		t.Fatalf("first start logged %d Credentials (%+v), want one complete pair", len(logged), logged)
+	if len(logged) != 1 || logged[0].Username == "" || logged[0].Password != "" {
+		t.Fatalf("first start logged %d Credentials (%+v), want one username and no password", len(logged), logged)
 	}
 	var first inboxList
 	member.Get("/api/inboxes").JSON(t, &first)
@@ -458,7 +458,7 @@ const welcome = "From: Shop <shop@example.com>\r\nTo: Customer <customer@example
 func TestApplicationSubmitsAMessageTheMemberSeesInTheInbox(t *testing.T) {
 	i := start(t)
 	member := i.SignedInMember()
-	application := i.LoggedCredentials()[0]
+	application := i.FirstInboxCredentials()
 
 	if err := i.Submit(plain(application), "bounces@staging.example", []string{"customer@example.com"}, welcome); err != nil {
 		t.Fatalf("submit with PLAIN: %v", err)
@@ -482,7 +482,7 @@ func TestApplicationSubmitsAMessageTheMemberSeesInTheInbox(t *testing.T) {
 func TestSubmissionWithoutValidCredentialsIsRefusedAndNothingIsHeld(t *testing.T) {
 	i := start(t)
 	member := i.SignedInMember()
-	application := i.LoggedCredentials()[0]
+	application := i.FirstInboxCredentials()
 
 	for name, attempt := range map[string]struct {
 		auth smtp.Auth
@@ -512,7 +512,7 @@ func TestEnvelopeIsKeptWhateverTheAddresses(t *testing.T) {
 	sender := "noreply@unregistered-domain.invalid"
 	recipients := []string{"customer@example.com", "hidden-copy@elsewhere.example", "nobody@nowhere.invalid"}
 
-	if err := i.Submit(plain(i.LoggedCredentials()[0]), sender, recipients, welcome); err != nil {
+	if err := i.Submit(plain(i.FirstInboxCredentials()), sender, recipients, welcome); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 
@@ -531,7 +531,7 @@ func TestEnvelopeIsKeptWhateverTheAddresses(t *testing.T) {
 func TestListFieldsAreReadFromTheHeadersWhenThereAreSome(t *testing.T) {
 	i := start(t)
 	member := i.SignedInMember()
-	application := plain(i.LoggedCredentials()[0])
+	application := plain(i.FirstInboxCredentials())
 	encoded := "From: =?UTF-8?Q?J=C3=A9r=C3=B4me?= <jerome@example.com>\r\n" +
 		"To: =?UTF-8?Q?Dupont=2C_Jean?= <a@example.com>\r\nCc: Bob <b@example.com>\r\n" +
 		"Subject: =?UTF-8?B?UsOpaW5pdGlhbGlzYXRpb24=?=\r\n\r\nBonjour.\r\n"
@@ -565,7 +565,7 @@ func TestListFieldsAreReadFromTheHeadersWhenThereAreSome(t *testing.T) {
 func TestListShowsTheBeginningOfTheTextAndCountsTheMessages(t *testing.T) {
 	i := start(t)
 	member := i.SignedInMember()
-	application := plain(i.LoggedCredentials()[0])
+	application := plain(i.FirstInboxCredentials())
 	both := "Subject: Both\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n" +
 		"--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBonjour Camille,\r\n\r\n  votre commande   est partie.\r\n" +
 		"--b\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Bonjour <b>Camille</b></p>\r\n--b--\r\n"
@@ -641,8 +641,9 @@ func TestDeeplyNestedMessageIsHeldWithoutDelay(t *testing.T) {
 	}
 	nested.WriteString("Content-Type: text/plain\r\n\r\nDeep.\r\n")
 
+	application := plain(i.FirstInboxCredentials())
 	submitted := time.Now()
-	if err := i.Submit(plain(i.LoggedCredentials()[0]), "app@staging.example", []string{"a@example.com"}, nested.String()); err != nil {
+	if err := i.Submit(application, "app@staging.example", []string{"a@example.com"}, nested.String()); err != nil {
 		t.Fatalf("submit a Message nested 6000 levels deep: %v", err)
 	}
 
@@ -659,7 +660,7 @@ func TestMessageWithVeryLongLinesIsHeld(t *testing.T) {
 	member := i.SignedInMember()
 	minified := "Subject: Minified\r\nContent-Type: text/html\r\n\r\n<p>" + strings.Repeat("x", 200_000) + "</p>\r\n"
 
-	if err := i.Submit(plain(i.LoggedCredentials()[0]), "app@staging.example", []string{"a@example.com"}, minified); err != nil {
+	if err := i.Submit(plain(i.FirstInboxCredentials()), "app@staging.example", []string{"a@example.com"}, minified); err != nil {
 		t.Fatalf("submit a Message with a 200 kB line: %v", err)
 	}
 
@@ -671,7 +672,7 @@ func TestMessageWithVeryLongLinesIsHeld(t *testing.T) {
 func TestEachTransactionOnAConnectionKeepsItsOwnEnvelope(t *testing.T) {
 	i := start(t)
 	member := i.SignedInMember()
-	client, err := i.Connect(plain(i.LoggedCredentials()[0]))
+	client, err := i.Connect(plain(i.FirstInboxCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -703,7 +704,7 @@ func TestEachTransactionOnAConnectionKeepsItsOwnEnvelope(t *testing.T) {
 func TestMessagesAreListedNewestFirstInPages(t *testing.T) {
 	i := start(t)
 	member := i.SignedInMember()
-	application := plain(i.LoggedCredentials()[0])
+	application := plain(i.FirstInboxCredentials())
 	for n := 1; n <= 51; n++ {
 		if n > 2 && n < 50 {
 			i.Clock.Advance(time.Second)
@@ -754,7 +755,7 @@ func TestMessageListRefusesWhatItCannotResolve(t *testing.T) {
 
 func TestStopDoesNotWaitForAnIdleApplication(t *testing.T) {
 	i := start(t)
-	if _, err := i.Connect(plain(i.LoggedCredentials()[0])); err != nil {
+	if _, err := i.Connect(plain(i.FirstInboxCredentials())); err != nil {
 		t.Fatal(err)
 	}
 	silent, err := net.Dial("tcp", i.SMTPAddr)
@@ -795,8 +796,8 @@ func TestFailedStartDoesNotUseUpTheFirstInbox(t *testing.T) {
 		failed.Stop(context.Background())
 		t.Fatal("the server started on an address already in use")
 	}
-	if strings.Contains(output.String(), "smtp_password") {
-		t.Fatalf("a start that failed logged Credentials the Operator may never see again: %s", output.String())
+	if strings.Contains(output.String(), "smtp_username") {
+		t.Fatalf("a start that failed announced the first Inbox before it could be used: %s", output.String())
 	}
 
 	busy.HTTPAddr = "127.0.0.1:0"
@@ -805,8 +806,8 @@ func TestFailedStartDoesNotUseUpTheFirstInbox(t *testing.T) {
 		t.Fatalf("start after a failed start: %v", err)
 	}
 	defer recovered.Stop(context.Background())
-	if logged := strings.Count(output.String(), "smtp_password"); logged != 1 {
-		t.Fatalf("the start after a failed start logged Credentials %d times, want once", logged)
+	if logged := strings.Count(output.String(), "smtp_username"); logged != 1 {
+		t.Fatalf("the start after a failed start announced the first Inbox %d times, want once", logged)
 	}
 }
 
